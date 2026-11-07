@@ -24,7 +24,7 @@ class UpdateCheck(QDialog, Logger):
     download_url = "https://electrum-ltc.org/#download"
 
     VERSION_ANNOUNCEMENT_SIGNING_KEYS = (
-        "LWZzbv5SbiRRjBDL6dUYRdBX9Dp89RDZgG",  # Electrum-LTC release announcement key
+        "LU67AXxKFZh3M9NLXc1xJ8Tk3ghvXLVhsD",  # Electrum-LTC release announcement key
     )
 
     def __init__(self, *, latest_version=None):
