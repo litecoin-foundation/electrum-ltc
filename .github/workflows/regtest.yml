@@ -99,9 +99,20 @@ jobs:
       - name: Run regtest tests
         run: |
           sleep 10
+          TEST_EXIT_CODE=0
           python3 -m unittest tests/regtest.py --failfast || TEST_EXIT_CODE=$?
-          tar -czf test_wallets.tar.gz /tmp/alice /tmp/bob /tmp/carol || true
-          exit ${TEST_EXIT_CODE:-0}
+          if (( TEST_EXIT_CODE )); then
+            wallets=()
+            for wallet in alice bob carol; do
+              if [[ -d "/tmp/$wallet" ]]; then
+                wallets+=("$wallet")
+              fi
+            done
+            if (( ${#wallets[@]} )); then
+              tar --exclude=daemon_rpc_socket -czf test_wallets.tar.gz -C /tmp "${wallets[@]}" || true
+            fi
+          fi
+          exit "$TEST_EXIT_CODE"
       # if any test fails, the test will get aborted (--failfast) and the wallet directories will be
       # available for download in the GitHub Actions UI as test artifact
       - name: Upload test wallets (on failure)

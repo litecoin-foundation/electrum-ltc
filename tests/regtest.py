@@ -16,7 +16,7 @@ class TestLightning(unittest.TestCase):
             sys.stdout.flush()
         process.wait(timeout=timeout)
         process.stdout.close()
-        assert process.returncode == 0
+        assert process.returncode == 0, f"{args!r} exited with status {process.returncode}"
 
     def setUp(self):
         test_name = self.id().split('.')[-1]

@@ -200,7 +200,8 @@ if [[ $1 == "init" ]]; then
     $agent setconfig --offline test_force_disable_mpp True
     echo "funding $2"
     # note: changing the funding amount affects all tests, as they rely on "wait_for_balance"
-    $litecoin_cli sendtoaddress $($agent getunusedaddress -o -w "/tmp/$2/regtest/wallets/default_wallet") 1
+    address=$($agent getunusedaddress -o -w "/tmp/$2/regtest/wallets/default_wallet")
+    $litecoin_cli sendtoaddress "$address" 1
 fi
 
 if [[ $1 == "setconfig" ]]; then
@@ -488,7 +489,8 @@ if [[ $1 == "extract_preimage" ]]; then
     request1=$($bob add_request 0.04 --lightning --memo "test1")
     invoice1=$(echo $request1 | jq -r ".lightning_invoice")
     rhash1=$(echo $request1 | jq -r ".rhash")
-    screen -S alice_payment -dm -L -Logfile /tmp/alice/screen1.log $alice lnpay $invoice1 --timeout=600
+    $alice lnpay "$invoice1" --timeout=600 > /tmp/alice/payment.json 2> /tmp/alice/payment.stderr &
+    alice_payment_pid=$!
     sleep 1
     unsettled=$($alice list_channels | jq '.[] | .local_unsettled_sent')
     if [[ "$unsettled" == "0" ]]; then
@@ -499,7 +501,8 @@ if [[ $1 == "extract_preimage" ]]; then
     request2=$($alice add_request 0.04 --lightning --memo "test2")
     invoice2=$(echo $request2 | jq -r ".lightning_invoice")
     rhash2=$(echo $request2 | jq -r ".rhash")
-    screen -S bob_payment -dm -L -Logfile /tmp/bob/screen2.log $bob lnpay $invoice2 --timeout=600
+    $bob lnpay "$invoice2" --timeout=600 > /tmp/bob/payment.json 2> /tmp/bob/payment.stderr &
+    bob_payment_pid=$!
     sleep 1
     unsettled=$($bob list_channels | jq '.[] | .local_unsettled_sent')
     if [[ "$unsettled" == "0" ]]; then
@@ -511,14 +514,14 @@ if [[ $1 == "extract_preimage" ]]; then
     new_blocks 1
     wait_until_preimage alice $rhash1
     wait_until_preimage bob $rhash2
-    while screen -ls | grep -q _payment; do sleep 1; done  # wait until lnpay return before checking logs
+    wait "$alice_payment_pid"
+    wait "$bob_payment_pid"
     # check both "lnpay" commands succeeded
-    success=$(cat /tmp/alice/screen1.log | jq -r ".success")
+    success=$(jq -r ".success" /tmp/alice/payment.json)
     if [[ "$success" != "true" ]]; then echo "alice payment failed"; exit 1; fi
-    success=$(cat /tmp/bob/screen2.log | jq -r ".success")
+    success=$(jq -r ".success" /tmp/bob/payment.json)
     if [[ "$success" != "true" ]]; then echo "bob payment failed"; exit 1; fi
-    cat /tmp/alice/screen1.log
-    cat /tmp/bob/screen2.log
+    cat /tmp/alice/payment.json /tmp/bob/payment.json
 fi
 
 
@@ -732,7 +735,8 @@ if [[ $1 == "fw_fail_htlc" ]]; then
     wait_until_channel_open carol
     echo "alice pays carol"
     invoice=$($carol add_request 0.01 --lightning --memo "invoice" | jq -r ".lightning_invoice")
-    screen -S alice_payment -dm -L -Logfile /tmp/alice/screen1.log $alice lnpay $invoice --timeout=600
+    $alice lnpay "$invoice" --timeout=600 > /tmp/alice/payment.json 2> /tmp/alice/payment.stderr &
+    alice_payment_pid=$!
     sleep 1
     unsettled=$($alice list_channels | jq '.[] | .local_unsettled_sent')
     if [[ "$unsettled" == "0" ]]; then
@@ -755,6 +759,7 @@ if [[ $1 == "fw_fail_htlc" ]]; then
     sleep 1
     new_blocks 100 # deep enough for is_deeply_mined (>20 confs)
     wait_until_htlcs_settled alice  # bob propagates the failure back once the HTLC-timeout tx is deeply mined
+    wait "$alice_payment_pid"
 fi
 
 if [[ $1 == "just_in_time" ]]; then
