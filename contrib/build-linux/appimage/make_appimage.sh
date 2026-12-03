@@ -269,7 +269,9 @@ info "creating the AppImage."
     # zero out "appimage" magic bytes, as on some systems they confuse the linker
     sed -i 's|AI\x02|\x00\x00\x00|' "$CACHEDIR/appimagetool_copy"
     chmod +x "$CACHEDIR/appimagetool_copy"
-    "$CACHEDIR/appimagetool_copy" --appimage-extract
+    # Name the file explicitly: by default the AppImage runtime reads /proc/self/exe,
+    # which intermittently fails under Rosetta emulation (Docker Desktop on Apple Silicon).
+    TARGET_APPIMAGE="$CACHEDIR/appimagetool_copy" "$CACHEDIR/appimagetool_copy" --appimage-extract
     # We build a small wrapper for mksquashfs that removes the -mkfs-time option
     # as it conflicts with SOURCE_DATE_EPOCH.
     mv "$BUILDDIR/squashfs-root/usr/bin/mksquashfs" "$BUILDDIR/squashfs-root/usr/bin/mksquashfs_orig"
