@@ -6,7 +6,8 @@ Building macOS binaries
 
 - _Minimum supported target system (i.e. what end-users need): macOS 11_
 
-This guide explains how to build Electrum binaries for macOS systems.
+This guide covers the native macOS build. For Docker builds and their signing
+instructions, see [the Docker build guide](docker/README.md).
 
 
 ## Building the binary
